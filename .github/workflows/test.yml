@@ -7,13 +7,17 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        ruby: ['3.0', '4.0']
+        include:
+          - ruby: '3.0'
+            minitest: '5.26.1'
+          - ruby: '4.0'
+            minitest: '~> 6.0'
     steps:
       - uses: actions/checkout@v5
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: ${{ matrix.ruby }}
-      - run: gem install minitest -v '~> 5.0' --no-document
-      - run: ruby -Itest test/test_client.rb
+      - run: gem install minitest -v '${{ matrix.minitest }}' --no-document
+      - run: ruby -Ilib:test -e 'Dir["test/test_*.rb"].sort.each { |file| require File.expand_path(file) }'
       - run: ruby -c smoke/smoke.rb
       - run: gem build parseapi.gemspec
