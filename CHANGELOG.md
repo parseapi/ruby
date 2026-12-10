@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.14.0
+
+- Select HTTP API 2.4.0. Review renamed fields and native City and Company lookup methods before upgrading. Collection continuation uses the returned `next` path.
+
 ## 1.13.1 — 2026-11-16
 
 - Existing Email verification and Emoji parse/convert methods now use GET query parameters. Method signatures, response models, API 2.2 selection and no-retry defaults are unchanged.
