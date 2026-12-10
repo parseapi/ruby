@@ -6,7 +6,7 @@ class CountyTest < Minitest::Test
   calls=[]; county={'county'=>'E09000033','iso_code'=>'GB-WSM','type'=>'district','population'=>0,'county_name_local'=>nil}
   listing={'state'=>'ENG','country'=>'GB','counties'=>[county]}
   client=ParseAPI::Client.new('fixture',transport:lambda {|url,headers|
-   calls << URI(url).path; assert_equal '2.2.0',headers['X-API-Version']
+   calls << URI(url).path; assert_equal '2.4.0',headers['X-API-Version']
    [200,{},JSON.generate(URI(url).path.end_with?('/counties') ? listing : county)]
   })
   assert_equal county,client.county('Westminster',country:'GB')

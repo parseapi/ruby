@@ -62,11 +62,11 @@ expect('phone', ->(r) { r['phone'] == '+14155552671' ? nil : 'wrong phone' }) { 
 expect('carrier junk free', ->(r) { r['valid'] == false ? nil : 'expected invalid' }) { parse.carrier('555-0100') }
 expect('caller junk free', ->(r) { r['valid'] == false ? nil : 'expected invalid' }) { parse.caller('555-0100') }
 expect('hlr junk free', ->(r) { r['valid'] == false ? nil : 'expected invalid' }) { parse.hlr('555-0100') }
-expect('domain', ->(r) { r['available'] == false ? nil : 'gmail available?' }) { parse.domain('gmail.com') }
+expect('domain', ->(r) { r['registered'] == true ? nil : 'gmail available?' }) { parse.domain('gmail.com') }
 expect('asn', ->(r) { r['asn'] == 13335 ? nil : 'wrong ASN' }) { parse.asn('AS13335') }
 expect('dns', ->(r) { r['records'].any? { |record| record['type'] == 'A' && record['ttl'].is_a?(Integer) } ? nil : 'no A records' }) { parse.dns('example.com', type: 'A') }
 expect('mx', ->(r) { r['mx'].any? ? nil : 'no mx' }) { parse.mx('gmail.com') }
-expect('useragent', ->(r) { r['browser'] == 'Chrome' ? nil : "browser #{r['browser']}" }) { parse.useragent(UA) }
+expect('useragent', ->(r) { r.dig('client','name') == 'Chrome' ? nil : 'expected Chrome' }) { parse.useragent(UA) }
 expect('language', ->(r) { r['language'] == 'en' && r['name'] == 'English' ? nil : 'wrong language' }) { parse.language('en') }
 expect('name', ->(r) { r['name'] == "Billy O'Shall" && r['valid'] == true ? nil : 'wrong name' }) { parse.name("BILLY O'SHALL") }
 expect('timezone', ->(r) { ['-04:00', '-05:00'].include?(r['offset']) ? nil : "offset #{r['offset']}" }) { parse.timezone('America/New_York') }
@@ -74,14 +74,14 @@ expect('timezone_at', ->(r) { r['timezone'] == 'America/New_York' ? nil : 'wrong
 expect('date', ->(r) { r['valid'] == true ? nil : 'not valid' }) { parse.date('03/04/2026', format: 'mdy') }
 expect('date_today', ->(r) { r['valid'] == true ? nil : 'not valid' }) { parse.date_today }
 expect('holiday', ->(r) { r['holidays'].length > 5 ? nil : 'too few' }) { parse.holiday('US') }
-expect('holiday_date', ->(r) { r.dig('holiday', 'name') == 'Christmas Day' ? nil : 'not christmas' }) { parse.holiday_date('US', '2026-12-25') }
-expect('holiday null', ->(r) { r['holiday'].nil? ? nil : 'expected null' }) { parse.holiday_date('US', '2026-08-12') }
+expect('holiday_date', ->(r) { r['holidays'].any? { |h| h['name'] == 'Christmas Day' } ? nil : 'not christmas' }) { parse.holiday_date('US', '2026-12-25') }
+expect('holiday null', ->(r) { r['holidays'].empty? ? nil : 'expected null' }) { parse.holiday_date('US', '2026-08-12') }
 expect('elevation', ->(r) { r['elevation'].is_a?(Numeric) ? nil : 'no elevation' }) { parse.elevation(35.2271, -80.8431) }
 expect('point', ->(r) { r['country'] == 'US' ? nil : "country #{r['country']}" }) { parse.point(36.0726, -79.792) }
 expect('weather', ->(r) { r.dig('station', 'id') ? nil : 'no station' }) { parse.weather(40.7128, -74.006) }
 expect('emoji', ->(r) { r['emoji'] == [0x1F680].pack('U') ? nil : 'wrong emoji' }) { parse.emoji('rocket') }
 expect('emoji_search', ->(r) { r['emojis'].any? ? nil : 'empty' }) { parse.emoji_search('fire', limit: 5) }
-expect('point deep triad', ->(r) { r['deep'].is_a?(Hash) ? nil : 'deep missing' }) { parse.point(36.0726, -79.792, deep: true) }
+expect('point country', ->(r) { r['country'] == 'US' ? nil : 'wrong country' }) { parse.point(36.0726, -79.792) }
 
 expect_error('honest 404', 'not_found') { parse.city('notarealcityxyz') }
 expect_error('bogus key 401', 'invalid_api_key') { ParseAPI.new('bogus_key_123', retries: 0).country('US') }

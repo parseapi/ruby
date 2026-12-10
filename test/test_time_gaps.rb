@@ -16,7 +16,7 @@ class TestTimeGaps < Minitest::Test
  def test_source_selection_false_catalog_filters_and_unchanged_observations
   client=TimeGapsFixture.new
   result=client.time_zones(nil,country:'US',area:'America',offset:'+00:00',abbreviation:'UTC',dst:false,observes_dst:false,at:'1970-01-01T00:00:00Z',details:true,sort:'offset')
-  assert_equal({'country'=>'US','area'=>'America','offset'=>'+00:00','abbreviation'=>'UTC','dst'=>'false','observes_dst'=>'false','at'=>'1970-01-01T00:00:00Z','details'=>'true','sort'=>'offset'},client.calls.last)
+  assert_equal({'country'=>'US','area'=>'America','offset'=>'+00:00','abbreviation'=>'UTC','dst'=>'false','observes_dst'=>'false','datetime'=>'1970-01-01T00:00:00Z','sort'=>'offset'},client.calls.last)
   [{ip:'2001:db8::1'},{city:'Springfield',country:'US',state:'IL'},{country:'US'},{iata:'JFK'},{icao:'KJFK'},{unlocode:'US NYC'},{address:'1 Main Street',country:'US',state:'NY'}].each do |source|
    assert_equal result,client.time(**source)
    assert_equal source.transform_keys(&:to_s),client.calls.last

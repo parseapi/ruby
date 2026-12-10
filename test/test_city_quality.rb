@@ -16,24 +16,24 @@ class TestCityQuality < Minitest::Test
       query = URI.decode_www_form(URI(url).query || '').to_h
       refute query.key?('hierarchy')
       refute query.key?('type')
-      assert_equal 'true', query['deep']
+      refute query.key?('deep')
       assert_equal 'de', query['lang']
     end
-    opts = { type: 'city', grain: 'municipality', hierarchy: true }
+    opts = { type: 'city', level: 'municipality', hierarchy: true }
     client.city('Wien', **opts, aliases: true, ambiguity: 'error')
-    client.city_id('city_pin', hierarchy: true)
+    client.get_city('city_pin', hierarchy: true)
     client.city_search('Wie', **opts, aliases: true)
     client.city_nearest(48, 16, **opts, country: 'AT', state: '9')
     client.city_nearby('Wien', **opts, aliases: true, ambiguity: 'error')
     calls.drop(5).each_with_index do |url, index|
       query = URI.decode_www_form(URI(url).query || '').to_h
-      assert_equal 'true', query['hierarchy']
+      refute query.key?('hierarchy')
       assert_equal 'city', query['type'] unless index == 1
-      assert_equal 'municipality', query['grain'] unless index == 1
+      assert_equal 'municipality', query['level'] unless index == 1
       assert_equal 'true', query['aliases'] if [0, 2, 4].include?(index)
       assert_equal 'error', query['ambiguity'] if [0, 4].include?(index)
     end
-    nearest = URI.decode_www_form(URI(calls[8]).query).to_h
+    nearest = URI.decode_www_form(URI(calls[8]).query.to_s).to_h
     assert_equal 'AT', nearest['country']
     assert_equal '9', nearest['state']
   end

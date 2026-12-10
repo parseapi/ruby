@@ -15,13 +15,13 @@ class TestCityQueries < Minitest::Test
     calls.each_with_index do |url, index|
       uri = URI(url)
       assert_equal(index == 3 ? '/city/Sakai/nearby' : '/city', uri.path)
-      query = URI.decode_www_form(uri.query).to_h
+      query = URI.decode_www_form(uri.query.to_s).to_h
       filters.each { |name, value| assert_equal(value.is_a?(Array) ? value.join(',') : value.to_s, query[name.to_s]) }
-      index < 2 ? (refute query.key?('page')) : (assert_equal 'true', query['page'])
+      refute query.key?('page')
     end
-    browse = URI.decode_www_form(URI(calls[0]).query).to_h
-    assert_equal 'true', browse['browse']
-    coords = URI.decode_www_form(URI(calls[1]).query).to_h
+    browse = URI.decode_www_form(URI(calls[0]).query.to_s).to_h
+    refute browse.key?('browse')
+    coords = URI.decode_www_form(URI(calls[1]).query.to_s).to_h
     assert_equal 'true', coords['nearby']; assert_equal '0', coords['lat']; assert_equal '0', coords['lon']
   end
 
@@ -29,8 +29,8 @@ class TestCityQueries < Minitest::Test
     calls = []
     client = ParseAPI::Client.new('fixture', retries: 0, transport: ->(url, *_args) { calls << url; [200, {}, '{}'] })
     client.city_list; client.city_nearby_coords(0, 0); client.city_search('Sak', cursor: 'opaque')
-    ['browse=true', 'lat=0&lon=0&nearby=true', 'q=Sak&cursor=opaque'].each_with_index do |expected, index|
-      assert_equal URI.decode_www_form(expected).to_h, URI.decode_www_form(URI(calls[index]).query).to_h
+    ['', 'lat=0&lon=0&nearby=true', 'q=Sak&cursor=opaque'].each_with_index do |expected, index|
+      assert_equal URI.decode_www_form(expected).to_h, URI.decode_www_form(URI(calls[index]).query.to_s).to_h
     end
   end
 

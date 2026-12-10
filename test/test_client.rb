@@ -28,6 +28,35 @@ class StubClient < ParseAPI::Client
 end
 
 class TestUrlMapping < Minitest::Test
+	def test_resource_specific_lookup_choices
+		cases = [
+			['{"code":"ambiguous_company","matches":[{"id":"co_4qjm36kuqrnn","name":"TEEKAY CORP LTD"}]}', 'id', 'co_4qjm36kuqrnn'],
+			['{"code":"ambiguous_state","matches":[{"country":"AR","state":"F","name":"La Rioja","type":null}]}', 'state', 'F'],
+			['{"code":"ambiguous_county","matches":[{"country":"US","state":null,"county":"01129","name":"Washington County"}]}', 'county', '01129'],
+			['{"code":"ambiguous_emoji","matches":[{"emoji":"#️⃣","name":"Keycap: #"}]}', 'emoji', '#️⃣'],
+		]
+		cases.each do |body, field, expected|
+			client = StubClient.new('fixture', responses: [[409, {}, body]])
+			error = assert_raises(ParseAPI::Error) { client.city('fixture') }
+			assert_equal expected, error.matches.first.fetch(field)
+		end
+		client = StubClient.new('fixture', responses: [[409, {}, '{"code":"ambiguous_postal","countries":["US",null,"gb","GB","XYZ"]}']])
+		error = assert_raises(ParseAPI::Error) { client.city('fixture') }
+		assert_equal %w[US GB], error.countries
+	end
+
+	def test_selected_city_neighbors_and_default_dictionary
+		conflict = {code: 'ambiguous_city', matches: [{id: 'city_ybw9xzwp7qrq', state: 'OR', internal: 'omit'}]}
+		client = StubClient.new('fixture', responses: [[409, {}, conflict.to_json], [200, {}, '{}'], [200, {}, '{}']])
+		error = assert_raises(ParseAPI::Error) { client.city('Portland') }
+		assert_equal [{'id' => 'city_ybw9xzwp7qrq', 'state' => 'OR'}], error.matches
+		client.city_nearby_id(error.matches.first.fetch('id'), limit: 1)
+		client.emoji_convert('👍', direction: 'to_shortcodes')
+		assert_equal %w[2.4.0 2.4.0 2.4.0], client.calls.map { |call| call[:headers]['X-API-Version'] }
+		assert_equal '/city/id/city_ybw9xzwp7qrq/nearby?limit=1', URI(client.calls[1][:url]).request_uri
+		assert_equal 'cldr', URI.decode_www_form(URI(client.calls[2][:url]).query).to_h['shortcode_source']
+	end
+
 	def test_time_reserved_source_cannot_return_discovery
 		client = StubClient.new('fixture', responses: [])
 		['zones', 'help', ' ZONES ', 'Help'].each do |zone|
@@ -122,9 +151,9 @@ class TestUrlMapping < Minitest::Test
 			client = stub_client(responses: [[200, {}, JSON.generate(body)], [200, {}, JSON.generate(body)]])
 			assert_equal body, client.stack('bücher.example', deep: true, pretty: true)
 			assert_equal body, client.stack('example.com')
-			assert_equal 'https://api.parseapi.com/stack/b%C3%BCcher.example?deep=true&pretty=true', client.calls[0][:url]
+			assert_equal 'https://api.parseapi.com/stack/b%C3%BCcher.example?pretty=true', client.calls[0][:url]
 			assert_equal 'https://api.parseapi.com/stack/example.com', client.calls[1][:url]
-			assert_equal '2.2.0', client.calls[0][:headers]['X-API-Version']
+			assert_equal '2.4.0', client.calls[0][:headers]['X-API-Version']
 		end
 	end
 
@@ -167,15 +196,15 @@ class TestUrlMapping < Minitest::Test
 			body = { 'name' => 'Robert James Smith', 'deep' => detail }
 			client = stub_client(responses: [[200, {}, JSON.generate(body)], [200, {}, JSON.generate(body)]])
 			assert_equal body, client.name('Robert James Smith', country: 'US', deep: true, name_locale: 'en-GB')
-			assert_equal 'https://api.parseapi.com/name/Robert%20James%20Smith?country=US&deep=true&name_locale=en-GB', client.calls[0][:url]
+			assert_equal 'https://api.parseapi.com/name/Robert%20James%20Smith?country=US&name_locale=en-GB', client.calls[0][:url]
 			client.name('Andrea', country: 'IT', deep: true)
-			assert_equal 'https://api.parseapi.com/name/Andrea?country=IT&deep=true', client.calls[1][:url]
+			assert_equal 'https://api.parseapi.com/name/Andrea?country=IT', client.calls[1][:url]
 		end
 	end
 
 	TABLE = {
 		'card' => [->(p) { p.card('001234') }, 'https://api.parseapi.com/card/001234'],
-		'card deep' => [->(p) { p.card('51', deep: true) }, 'https://api.parseapi.com/card/51?deep=true'],
+		'card deep' => [->(p) { p.card('51', deep: true) }, 'https://api.parseapi.com/card/51'],
 		'card separators' => [->(p) { p.card('00 1234-56') }, 'https://api.parseapi.com/card/00%201234-56'],
 		'dns' => [->(p) { p.dns('example.com') }, 'https://api.parseapi.com/dns/example.com'],
 		'dns type' => [->(p) { p.dns('_dmarc.bücher.example.', type: 'txt') }, 'https://api.parseapi.com/dns/_dmarc.b%C3%BCcher.example.?type=txt'],
@@ -186,7 +215,7 @@ class TestUrlMapping < Minitest::Test
 		'name country' => [->(p) { p.name('Andrea / Smith', country: 'IT') }, 'https://api.parseapi.com/name/Andrea%20%2F%20Smith?country=IT'],
 		'ip' => [->(p) { p.ip('8.8.8.8') }, 'https://api.parseapi.com/ip/8.8.8.8'],
 		'ip_self' => [->(p) { p.ip_self }, 'https://api.parseapi.com/ip'],
-		'ip deep' => [->(p) { p.ip('8.8.8.8', deep: true) }, 'https://api.parseapi.com/ip/8.8.8.8?deep=true'],
+		'ip deep' => [->(p) { p.ip('8.8.8.8', deep: true) }, 'https://api.parseapi.com/ip/8.8.8.8'],
 		'continent' => [->(p) { p.continent('NA') }, 'https://api.parseapi.com/continent/NA'],
 		'continent_countries' => [->(p) { p.continent_countries('NA') }, 'https://api.parseapi.com/continent/NA/countries'],
 		'country' => [->(p) { p.country('US') }, 'https://api.parseapi.com/country/US'],
@@ -206,45 +235,45 @@ class TestUrlMapping < Minitest::Test
 		'postal_distance' => [->(p) { p.postal_distance('28202', '10001', country: 'US') }, 'https://api.parseapi.com/postal/28202/distance/10001?country=US'],
 		'address' => [->(p) { p.address('1600 Pennsylvania Ave NW, Washington, DC 20500', country: 'US') }, 'https://api.parseapi.com/address/1600%20Pennsylvania%20Ave%20NW%2C%20Washington%2C%20DC%2020500?country=US'],
 		'address_search' => [->(p) { p.address_search('123 main', country: 'US', postal: '27401', city: 'Greensboro', state: 'NC', ip: '8.8.8.8') }, 'https://api.parseapi.com/address?q=123+main&country=US&postal=27401&city=Greensboro&state=NC&ip=8.8.8.8'],
-		'company' => [->(p) { p.company('732829320', country: 'FR', deep: true) }, 'https://api.parseapi.com/company/732829320?country=FR&deep=true'],
+		'company' => [->(p) { p.company('732829320', country: 'FR', deep: true) }, 'https://api.parseapi.com/company/732829320?country=FR'],
 		'email' => [->(p) { p.email('a@b.com') }, 'https://api.parseapi.com/email/a%40b.com'],
-		'phone encodes plus' => [->(p) { p.phone('+14155552671', deep: true) }, 'https://api.parseapi.com/phone/%2B14155552671?deep=true'],
+		'phone encodes plus' => [->(p) { p.phone('+14155552671', deep: true) }, 'https://api.parseapi.com/phone/%2B14155552671'],
 		'carrier encodes plus' => [->(p) { p.carrier('+14155552671') }, 'https://api.parseapi.com/carrier/%2B14155552671'],
 		'caller with country' => [->(p) { p.caller('4155552671', country: 'US') }, 'https://api.parseapi.com/caller/4155552671?country=US'],
 		'hlr' => [->(p) { p.hlr('+447712345678') }, 'https://api.parseapi.com/hlr/%2B447712345678'],
 		'domain' => [->(p) { p.domain('example.com') }, 'https://api.parseapi.com/domain/example.com'],
 		'asn' => [->(p) { p.asn('AS13335') }, 'https://api.parseapi.com/asn/AS13335'],
 		'mx' => [->(p) { p.mx('example.com') }, 'https://api.parseapi.com/mx/example.com'],
-		'useragent' => [->(p) { p.useragent('TestUA/1.0') }, 'https://api.parseapi.com/useragent'],
+		'useragent' => [->(p) { p.useragent('TestUA/1.0') }, 'https://api.parseapi.com/useragent?ua=TestUA%2F1.0'],
 		'language' => [->(p) { p.language('en') }, 'https://api.parseapi.com/language/en'],
 		'name encodes spaces' => [->(p) { p.name('Smith, John') }, 'https://api.parseapi.com/name/Smith%2C%20John'],
-		'time compatible' => [->(p) { p.time('America/New_York', at: '2026-11-01T01:30:00', to: 'UTC', disambiguation: 'compatible') }, 'https://api.parseapi.com/time/America%2FNew_York?at=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=compatible'],
-		'time coordinates compatible' => [->(p) { p.time_at(40.71, -74.01, at: '2026-11-01T01:30:00', to: 'UTC', disambiguation: 'compatible') }, 'https://api.parseapi.com/time?lat=40.71&lon=-74.01&at=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=compatible'],
-		'time earlier' => [->(p) { p.time('America/New_York', at: '2026-11-01T01:30:00', to: 'UTC', disambiguation: 'earlier') }, 'https://api.parseapi.com/time/America%2FNew_York?at=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=earlier'],
-		'time coordinates earlier' => [->(p) { p.time_at(40.71, -74.01, at: '2026-11-01T01:30:00', to: 'UTC', disambiguation: 'earlier') }, 'https://api.parseapi.com/time?lat=40.71&lon=-74.01&at=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=earlier'],
-		'time later' => [->(p) { p.time('America/New_York', at: '2026-11-01T01:30:00', to: 'UTC', disambiguation: 'later') }, 'https://api.parseapi.com/time/America%2FNew_York?at=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=later'],
-		'time coordinates later' => [->(p) { p.time_at(40.71, -74.01, at: '2026-11-01T01:30:00', to: 'UTC', disambiguation: 'later') }, 'https://api.parseapi.com/time?lat=40.71&lon=-74.01&at=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=later'],
-		'time reject' => [->(p) { p.time('America/New_York', at: '2026-11-01T01:30:00', to: 'UTC', disambiguation: 'reject') }, 'https://api.parseapi.com/time/America%2FNew_York?at=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=reject'],
-		'time coordinates reject' => [->(p) { p.time_at(40.71, -74.01, at: '2026-11-01T01:30:00', to: 'UTC', disambiguation: 'reject') }, 'https://api.parseapi.com/time?lat=40.71&lon=-74.01&at=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=reject'],
+		'time compatible' => [->(p) { p.time('America/New_York', at: '2026-11-01T01:30:00', to: 'UTC', disambiguation: 'compatible') }, 'https://api.parseapi.com/time/America%2FNew_York?datetime=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=compatible'],
+		'time coordinates compatible' => [->(p) { p.time_at(40.71, -74.01, at: '2026-11-01T01:30:00', to: 'UTC', disambiguation: 'compatible') }, 'https://api.parseapi.com/time?lat=40.71&lon=-74.01&datetime=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=compatible'],
+		'time earlier' => [->(p) { p.time('America/New_York', at: '2026-11-01T01:30:00', to: 'UTC', disambiguation: 'earlier') }, 'https://api.parseapi.com/time/America%2FNew_York?datetime=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=earlier'],
+		'time coordinates earlier' => [->(p) { p.time_at(40.71, -74.01, at: '2026-11-01T01:30:00', to: 'UTC', disambiguation: 'earlier') }, 'https://api.parseapi.com/time?lat=40.71&lon=-74.01&datetime=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=earlier'],
+		'time later' => [->(p) { p.time('America/New_York', at: '2026-11-01T01:30:00', to: 'UTC', disambiguation: 'later') }, 'https://api.parseapi.com/time/America%2FNew_York?datetime=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=later'],
+		'time coordinates later' => [->(p) { p.time_at(40.71, -74.01, at: '2026-11-01T01:30:00', to: 'UTC', disambiguation: 'later') }, 'https://api.parseapi.com/time?lat=40.71&lon=-74.01&datetime=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=later'],
+		'time reject' => [->(p) { p.time('America/New_York', at: '2026-11-01T01:30:00', to: 'UTC', disambiguation: 'reject') }, 'https://api.parseapi.com/time/America%2FNew_York?datetime=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=reject'],
+		'time coordinates reject' => [->(p) { p.time_at(40.71, -74.01, at: '2026-11-01T01:30:00', to: 'UTC', disambiguation: 'reject') }, 'https://api.parseapi.com/time?lat=40.71&lon=-74.01&datetime=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=reject'],
 		'time zones all' => [->(p) { p.time_zones }, 'https://api.parseapi.com/time/zones'],
 		'time zones search' => [->(p) { p.time_zones('Europe') }, 'https://api.parseapi.com/time/zones?q=Europe'],
-		'time targets' => [->(p) { p.time('UTC', targets: ['UTC', 'Asia/Tokyo', 'UTC']) }, 'https://api.parseapi.com/time/UTC?targets=UTC%2CAsia%2FTokyo%2CUTC'],
-		'time coordinate targets' => [->(p) { p.time_at(0, 0, targets: ['UTC', 'Asia/Tokyo', 'UTC']) }, 'https://api.parseapi.com/time?lat=0&lon=0&targets=UTC%2CAsia%2FTokyo%2CUTC'],
+		'time targets' => [->(p) { p.time('UTC', targets: ['UTC', 'Asia/Tokyo', 'UTC']) }, 'https://api.parseapi.com/time/UTC?to=UTC%2CAsia%2FTokyo%2CUTC'],
+		'time coordinate targets' => [->(p) { p.time_at(0, 0, targets: ['UTC', 'Asia/Tokyo', 'UTC']) }, 'https://api.parseapi.com/time?lat=0&lon=0&to=UTC%2CAsia%2FTokyo%2CUTC'],
 		'time UTC' => [->(p) { p.time }, 'https://api.parseapi.com/time'],
-		'time conversion' => [->(p) { p.time('America/New_York', at: '2026-09-05T15:00', to: 'Europe/London') }, 'https://api.parseapi.com/time/America%2FNew_York?at=2026-09-05T15%3A00&to=Europe%2FLondon'],
-		'time coordinates' => [->(p) { p.time_at(0, 0, at: '1970-01-01T00:00:00Z', to: 'UTC') }, 'https://api.parseapi.com/time?lat=0&lon=0&at=1970-01-01T00%3A00%3A00Z&to=UTC'],
+		'time conversion' => [->(p) { p.time('America/New_York', at: '2026-09-05T15:00', to: 'Europe/London') }, 'https://api.parseapi.com/time/America%2FNew_York?datetime=2026-09-05T15%3A00&to=Europe%2FLondon'],
+		'time coordinates' => [->(p) { p.time_at(0, 0, at: '1970-01-01T00:00:00Z', to: 'UTC') }, 'https://api.parseapi.com/time?lat=0&lon=0&datetime=1970-01-01T00%3A00%3A00Z&to=UTC'],
 		'timezone encodes slash' => [->(p) { p.timezone('America/New_York') }, 'https://api.parseapi.com/timezone/America%2FNew_York'],
-		'timezone conversion' => [->(p) { p.timezone('America/New_York', at: '2026-09-05T15:00', to: 'Europe/London') }, 'https://api.parseapi.com/timezone/America%2FNew_York?at=2026-09-05T15%3A00&to=Europe%2FLondon'],
-		'timezone coordinates' => [->(p) { p.timezone_at(0, 0, at: '2026-09-05T12:00Z') }, 'https://api.parseapi.com/timezone?lat=0&lon=0&at=2026-09-05T12%3A00Z'],
+		'timezone conversion' => [->(p) { p.timezone('America/New_York', at: '2026-09-05T15:00', to: 'Europe/London') }, 'https://api.parseapi.com/timezone/America%2FNew_York?datetime=2026-09-05T15%3A00&to=Europe%2FLondon'],
+		'timezone coordinates' => [->(p) { p.timezone_at(0, 0, at: '2026-09-05T12:00Z') }, 'https://api.parseapi.com/timezone?lat=0&lon=0&datetime=2026-09-05T12%3A00Z'],
 		'date' => [->(p) { p.date('03/04/2026', format: 'mdy', to: '2026-04-01') }, 'https://api.parseapi.com/date/03%2F04%2F2026?format=mdy&to=2026-04-01'],
 		'date today' => [->(p) { p.date_today }, 'https://api.parseapi.com/date'],
 		'date today distance' => [->(p) { p.date_today(to: '2026-12-25') }, 'https://api.parseapi.com/date?to=2026-12-25'],
 		'holiday' => [->(p) { p.holiday('US', year: 1955) }, 'https://api.parseapi.com/holiday/US?year=1955'],
 		'holiday_date' => [->(p) { p.holiday_date('US', '2026-12-25') }, 'https://api.parseapi.com/holiday/US/2026-12-25'],
 		'elevation' => [->(p) { p.elevation(35.2, -80.8) }, 'https://api.parseapi.com/elevation?lat=35.2&lon=-80.8'],
-		'point deep' => [->(p) { p.point(36.0726, -79.792, deep: true) }, 'https://api.parseapi.com/point?lat=36.0726&lon=-79.792&deep=true'],
-		'weather' => [->(p) { p.weather(40.7128, -74.006, deep: true) }, 'https://api.parseapi.com/weather?lat=40.7128&lon=-74.006&deep=true'],
-		'weather history' => [->(p) { p.weather(40.7128, -74.006, deep: true, date: '2026-09-01') }, 'https://api.parseapi.com/weather?lat=40.7128&lon=-74.006&deep=true&date=2026-09-01'],
+		'point deep' => [->(p) { p.point(36.0726, -79.792, deep: true) }, 'https://api.parseapi.com/point?lat=36.0726&lon=-79.792'],
+		'weather' => [->(p) { p.weather(40.7128, -74.006, deep: true) }, 'https://api.parseapi.com/weather?lat=40.7128&lon=-74.006'],
+		'weather history' => [->(p) { p.weather(40.7128, -74.006, deep: true, date: '2026-09-01') }, 'https://api.parseapi.com/weather?lat=40.7128&lon=-74.006&date=2026-09-01'],
 		'emoji' => [->(p) { p.emoji('rocket') }, 'https://api.parseapi.com/emoji/rocket'],
 		'emoji_search' => [->(p) { p.emoji_search('fire', limit: 20) }, 'https://api.parseapi.com/emoji?q=fire&limit=20']
 	}.freeze
@@ -265,10 +294,10 @@ class TestUrlMapping < Minitest::Test
 		assert_match(/\Aparseapi-ruby\/\d+\.\d+\.\d+\z/, headers['User-Agent'])
 	end
 
-	def test_useragent_header_override
+	def test_useragent_explicit_input
 		client = stub_client
 		client.useragent('Mozilla/5.0 (Test)')
-		assert_equal 'Mozilla/5.0 (Test)', client.calls.first[:headers]['User-Agent']
+		assert_equal "parseapi-ruby/#{ParseAPI::VERSION}", client.calls.first[:headers]['User-Agent']
 	end
 
 	def test_missing_key
@@ -479,7 +508,7 @@ class TestADP < Minitest::Test
    if method == 'bank'
     assert_equal JSON.parse(client.calls[-2][:body]).merge('deep' => true), JSON.parse(client.calls[-1][:body])
    else
-    assert_equal URI.decode_www_form(first.query || '').to_h.merge('deep' => 'true'), URI.decode_www_form(last.query || '').to_h
+    assert_equal URI.decode_www_form(first.query || '').to_h, URI.decode_www_form(last.query || '').to_h
    end
   end
  end
@@ -550,12 +579,13 @@ class TestVersion < Minitest::Test
 		client.useragent('Custom browser')
 		assert_equal ['/country/US', '/country/US', '/ip', '/useragent'], calls.map { |url, _headers| URI(url).path }
 		calls.each do |url, headers|
-			assert_equal '2.2.0', headers['X-API-Version']
+			assert_equal '2.4.0', headers['X-API-Version']
 			refute headers.key?('Parse-Version')
 			assert_equal 'same-production-key', headers['X-API-Key']
-			assert_nil URI(url).query
+			assert_equal 'ua=Custom+browser', URI(url).query if URI(url).path == '/useragent'
+			assert_nil URI(url).query unless URI(url).path == '/useragent'
 		end
-		assert_equal 'Custom browser', calls.last[1]['User-Agent']
+		assert_equal "parseapi-ruby/#{ParseAPI::VERSION}", calls.last[1]['User-Agent']
 	ensure
 		client&.close
 	end

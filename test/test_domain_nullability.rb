@@ -11,8 +11,8 @@ class DomainNullabilityTest < Minitest::Test
         client = ParseAPI::Client.new('fixture', transport: lambda { |url, headers| calls << [url, headers]; [200, {}, JSON.generate(body)] })
         assert_equal body, client.domain('example.com', deep: true)
         assert_equal 1, calls.size
-        assert_equal 'https://api.parseapi.com/domain/example.com?deep=true', calls[0][0].to_s
-        assert_equal '2.2.0', calls[0][1]['X-API-Version']
+        assert_equal 'https://api.parseapi.com/domain/example.com', calls[0][0].to_s
+        assert_equal '2.4.0', calls[0][1]['X-API-Version']
       end
     end
   end

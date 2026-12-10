@@ -17,7 +17,7 @@ class NaturalContractTest < Minitest::Test
     calls.drop(1).each do |url, headers, method, body|
       assert_equal '/email/verify', url.path
       assert_equal({ 'email' => result['email'] }, URI.decode_www_form(url.query).to_h)
-      assert_equal '2.2.0', headers['X-API-Version']
+      assert_equal '2.4.0', headers['X-API-Version']
       assert_equal 'GET', method
       assert_nil body
     end

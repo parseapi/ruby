@@ -28,16 +28,16 @@ class TestCompanyDirectory < Minitest::Test
 
   def test_selector_encoding_filters_and_coverage
     cases = [
-      [->(p) { p.company_id('co_/é?+', deep: true) }, '/company/id/co_%2F%C3%A9%3F%2B', { 'deep' => 'true' }],
+      [->(p) { p.get_company('co_/é?+', deep: true) }, '/company/id/co_%2F%C3%A9%3F%2B', {  }],
       [->(p) { p.company_id('co_caczn6wf36hj') }, '/company/id/co_caczn6wf36hj', {}],
-      [->(p) { p.company_search(query: 'Café & Co', country: 'us', limit: 2, cursor: 'a+/=?&', deep: true) }, '/company', { 'q' => 'Café & Co', 'country' => 'us', 'limit' => '2', 'cursor' => 'a+/=?&', 'deep' => 'true' }],
+      [->(p) { p.company_search(query: 'Café & Co', country: 'us', limit: 2, cursor: 'a+/=?&', deep: true) }, '/company', { 'q' => 'Café & Co', 'country' => 'us', 'limit' => '2', 'cursor' => 'a+/=?&' }],
       [->(p) { p.company_search(domain: 'WWW.Example.COM.') }, '/company', { 'domain' => 'WWW.Example.COM.' }],
       [->(p) { p.company_search(ticker: 'BRK/B', exchange: 'X/Y') }, '/company', { 'ticker' => 'BRK/B', 'exchange' => 'X/Y' }],
       [->(p) { p.company_search(identifier: '0000/123', authority: 'US/SEC', country: 'US') }, '/company', { 'identifier' => '0000/123', 'authority' => 'US/SEC', 'country' => 'US' }],
       [->(p) { p.company_search(query: '', limit: 0, cursor: '') }, '/company', { 'q' => '', 'limit' => '0', 'cursor' => '' }],
       [->(p) { p.company_search(country: 'US') }, '/company', { 'country' => 'US' }],
       [->(p) { p.company_search(industry: '0700', industry_type: 'sic') }, '/company', { 'industry' => '0700', 'industry_type' => 'sic' }],
-      [->(p) { p.company_search(country: 'US', industry: '0700', industry_type: 'sic', cursor: 'opaque+/=', limit: 2, deep: true) }, '/company', { 'country' => 'US', 'industry' => '0700', 'industry_type' => 'sic', 'cursor' => 'opaque+/=', 'limit' => '2', 'deep' => 'true' }],
+      [->(p) { p.company_search(country: 'US', industry: '0700', industry_type: 'sic', cursor: 'opaque+/=', limit: 2, deep: true) }, '/company', { 'country' => 'US', 'industry' => '0700', 'industry_type' => 'sic', 'cursor' => 'opaque+/=', 'limit' => '2' }],
       [->(p) { p.company_search(query: 'Example', industry: '0700', industry_type: 'sic', deep: false) }, '/company', { 'q' => 'Example', 'industry' => '0700', 'industry_type' => 'sic' }],
     ]
     cases.each do |call, path, expected|
@@ -47,7 +47,7 @@ class TestCompanyDirectory < Minitest::Test
       assert_equal 1, client.calls.length
       assert_equal path, URI(client.calls[0][:url]).path
       assert_equal expected, params(client, 0)
-      assert_equal '2.2.0', client.calls[0][:headers]['X-API-Version']
+      assert_equal '2.4.0', client.calls[0][:headers]['X-API-Version']
       assert_equal 'company_fixture', client.calls[0][:headers]['X-API-Key']
     end
   end
@@ -61,7 +61,7 @@ class TestCompanyDirectory < Minitest::Test
     assert_equal page, client.company_search(query: 'GitLab', limit: 4, deep: true)
     assert_equal empty, client.company_search(query: 'GitLab', limit: 4, cursor: page['next'], deep: true)
     assert_equal 6, client.calls.length
-    assert_equal({ 'q' => 'GitLab', 'limit' => '4', 'cursor' => 'opaque+/=', 'deep' => 'true' }, params(client, 5))
+    assert_equal({ 'q' => 'GitLab', 'limit' => '4', 'cursor' => 'opaque+/=' }, params(client, 5))
   end
 
   def test_api_validation_and_not_found_errors
@@ -79,7 +79,7 @@ class TestCompanyDirectory < Minitest::Test
     client = CompanyDirectoryStub.new([[200, body]])
     assert_equal body, client.company('51 824 753 556', country: 'AU', deep: true, lang: 'fr')
     assert_equal '/company/51%20824%20753%20556', URI(client.calls[0][:url]).path
-    assert_equal({ 'country' => 'AU', 'deep' => 'true', 'lang' => 'fr' }, params(client, 0))
+    assert_equal({ 'country' => 'AU', 'lang' => 'fr' }, params(client, 0))
     client = CompanyDirectoryStub.new([[503, {}], [503, {}], [200, BASE]])
     assert_equal BASE, client.company_id(BASE['id'], deep: true)
     assert_equal 3, client.calls.length
@@ -98,7 +98,7 @@ class TestCompanyDirectory < Minitest::Test
   def test_readme_recipe_uses_explicit_selection_and_returned_cursor
     section = File.read(File.join(__dir__, '../README.md')).split("## Company directory\n", 2)[1]
     code = section.match(/```ruby\n(.*?)```/m)[1]
-    parse = CompanyDirectoryStub.new([[200, { 'companies' => [BASE], 'next' => 'opaque+/=' }], [200, BASE.merge('deep' => RICH)], [200, { 'companies' => [], 'next' => nil }], [200, { 'scope' => 'sample' }]])
+    parse = CompanyDirectoryStub.new([[200, { 'companies' => [BASE], 'next' => '/company?q=GitLab&country=US&limit=5&cursor=opaque%2B%2F%3D' }], [200, BASE.merge('deep' => RICH)], [200, { 'companies' => [], 'next' => nil }], [200, { 'scope' => 'sample' }]])
     eval(code, binding, 'README.md')
     assert_equal 3, parse.calls.length
     assert_equal '/company/id/co_caczn6wf36hj', URI(parse.calls[1][:url]).path

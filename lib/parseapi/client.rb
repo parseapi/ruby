@@ -6,7 +6,7 @@ require 'time'
 module ParseAPI
 	# Every non-2xx response from the API. Branch on +code+, never on the message.
 	class Error < StandardError
-		attr_reader :status, :code, :docs, :request_id, :retry_after, :candidates
+		attr_reader :status, :code, :docs, :request_id, :retry_after, :candidates, :matches, :countries
 
 		def initialize(status:, code:, message:, docs: nil, request_id: nil, retry_after: nil)
 			super(message)
@@ -19,7 +19,7 @@ module ParseAPI
 	end
 
 	class Client
-		API_VERSION = '2.2.0'.freeze
+		API_VERSION = '2.4.0'.freeze
 		private def city_format(value)
 			raise ArgumentError, 'Use format=geojson or omit format.' unless value.nil? || value == 'geojson'
 			value
@@ -109,18 +109,19 @@ module ParseAPI
 		alias_method :state_districts, :state_counties
 		alias_method :district, :county
 
-		def city(name, country: nil, state: nil, deep: false, lang: nil, type: nil, grain: nil, hierarchy: false, aliases: false, ambiguity: nil, format: nil, romanized: false)
-			get("/city/#{seg(name)}", country: country, state: state, deep: deep, lang: lang, type: type, grain: grain, hierarchy: hierarchy, aliases: aliases, ambiguity: ambiguity, romanized: romanized, format: city_format(format))
+		def city(name, country: nil, state: nil, deep: false, lang: nil, type: nil, level: nil, grain: nil, hierarchy: false, aliases: false, ambiguity: nil, format: nil, romanized: false)
+			get("/city/#{seg(name)}", country: country, state: state, deep: deep, lang: lang, type: type, level: level || grain, aliases: aliases, ambiguity: ambiguity, format: city_format(format))
 		end
 
 		def city_id(id, deep: false, lang: nil, hierarchy: false, format: nil, romanized: false)
-			get("/city/id/#{seg(id)}", deep: deep, lang: lang, hierarchy: hierarchy, romanized: romanized, format: city_format(format))
+			get("/city/id/#{seg(id)}", deep: deep, lang: lang, format: city_format(format))
 		end
+		alias_method :get_city, :city_id
 
-		def city_search(query, country: nil, state: nil, limit: nil, deep: false, lang: nil, type: nil, grain: nil, hierarchy: false, aliases: false, min_population: nil, max_population: nil, bbox: nil, sort: nil, page: false, cursor: nil, format: nil, countries: nil, exclude_countries: nil, timezones: nil, min_elevation: nil, max_elevation: nil, match: nil, max_distance: nil, romanized: false)
+		def city_search(query, country: nil, state: nil, limit: nil, deep: false, lang: nil, type: nil, level: nil, grain: nil, hierarchy: false, aliases: false, min_population: nil, max_population: nil, bbox: nil, sort: nil, page: false, cursor: nil, format: nil, countries: nil, exclude_countries: nil, timezones: nil, min_elevation: nil, max_elevation: nil, match: nil, max_distance: nil, romanized: false)
 			spelling = !match.nil? || !max_distance.nil?
-			response = get(spelling ? '/city/search' : '/city', q: query, match: match, max_distance: max_distance, country: country, state: state, limit: limit, deep: deep, lang: lang, type: type, grain: grain, hierarchy: hierarchy, aliases: aliases, min_population: min_population, max_population: max_population, bbox: bbox, sort: sort, page: page, cursor: cursor, romanized: romanized, format: city_format(format), countries: city_csv(countries), exclude_countries: city_csv(exclude_countries), timezones: city_csv(timezones), min_elevation: min_elevation, max_elevation: max_elevation)
-			if spelling && format.nil?
+			response = get(spelling ? '/city/search' : '/city', q: query, match: match, max_distance: max_distance, country: country, state: state, limit: limit, deep: deep, lang: lang, type: type, level: level || grain, aliases: aliases, min_population: min_population, max_population: max_population, bbox: bbox, sort: sort, cursor: cursor, format: city_format(format), countries: city_csv(countries), exclude_countries: city_csv(exclude_countries), timezones: city_csv(timezones), min_elevation: min_elevation, max_elevation: max_elevation)
+			if spelling && format.nil? && response.key?("data")
 				classic = {"q"=>query, "cities"=>response.fetch("data"), "next_cursor"=>response["next_cursor"]}
 				classic["country"] = country unless country.nil?
 				classic["state"] = state unless state.nil?
@@ -129,25 +130,29 @@ module ParseAPI
 			response
 		end
 
-		def city_nearest(lat, lon, deep: false, lang: nil, country: nil, state: nil, type: nil, grain: nil, hierarchy: false, format: nil, romanized: false)
-			get('/city', lat: lat, lon: lon, deep: deep, lang: lang, country: country, state: state, type: type, grain: grain, hierarchy: hierarchy, romanized: romanized, format: city_format(format))
+		def city_nearest(lat, lon, deep: false, lang: nil, country: nil, state: nil, type: nil, level: nil, grain: nil, hierarchy: false, format: nil, romanized: false)
+			get('/city', lat: lat, lon: lon, deep: deep, lang: lang, country: country, state: state, type: type, level: level || grain, format: city_format(format))
 		end
 
-		def city_nearby(name, radius: nil, unit: nil, country: nil, state: nil, limit: nil, deep: false, lang: nil, type: nil, grain: nil, hierarchy: false, aliases: false, ambiguity: nil, min_population: nil, max_population: nil, bbox: nil, sort: nil, page: false, cursor: nil, format: nil, countries: nil, exclude_countries: nil, timezones: nil, min_elevation: nil, max_elevation: nil, romanized: false)
-			get("/city/#{seg(name)}/nearby", radius: radius, unit: unit, country: country, state: state, limit: limit, deep: deep, lang: lang, type: type, grain: grain, hierarchy: hierarchy, aliases: aliases, ambiguity: ambiguity, min_population: min_population, max_population: max_population, bbox: bbox, sort: sort, page: page, cursor: cursor, romanized: romanized, format: city_format(format), countries: city_csv(countries), exclude_countries: city_csv(exclude_countries), timezones: city_csv(timezones), min_elevation: min_elevation, max_elevation: max_elevation)
+		def city_nearby_id(id, radius: nil, unit: nil, limit: nil, cursor: nil, page: false, lang: nil)
+			get("/city/id/#{seg(id)}/nearby", {radius: radius, unit: unit, limit: limit, cursor: cursor, lang: lang})
+		end
+
+		def city_nearby(name, radius: nil, unit: nil, country: nil, state: nil, limit: nil, deep: false, lang: nil, type: nil, level: nil, grain: nil, hierarchy: false, aliases: false, ambiguity: nil, min_population: nil, max_population: nil, bbox: nil, sort: nil, page: false, cursor: nil, format: nil, countries: nil, exclude_countries: nil, timezones: nil, min_elevation: nil, max_elevation: nil, romanized: false)
+			get("/city/#{seg(name)}/nearby", radius: radius, unit: unit, country: country, state: state, limit: limit, deep: deep, lang: lang, type: type, level: level || grain, aliases: aliases, ambiguity: ambiguity, min_population: min_population, max_population: max_population, bbox: bbox, sort: sort, cursor: cursor, format: city_format(format), countries: city_csv(countries), exclude_countries: city_csv(exclude_countries), timezones: city_csv(timezones), min_elevation: min_elevation, max_elevation: max_elevation)
 		end
 
 		# Look up a postal area. Pass country when known. Check nullable coordinates before another
 		# location lookup.
 		def city_ancestors(id, hierarchy: false, deep: false, lang: nil, romanized: false)
-			get("/city/id/#{seg(id)}/ancestors", romanized: romanized, hierarchy: hierarchy, deep: deep, lang: lang)
+			get("/city/id/#{seg(id)}/ancestors", deep: deep, lang: lang)
 		end
 
 
 
 
 		def city_children(id, limit: nil, cursor: nil, hierarchy: false, deep: false, lang: nil, romanized: false)
-			get("/city/id/#{seg(id)}/children", limit: limit, cursor: cursor, romanized: romanized, hierarchy: hierarchy, deep: deep, lang: lang)
+			get("/city/id/#{seg(id)}/children", limit: limit, cursor: cursor, deep: deep, lang: lang)
 		end
 
 
@@ -157,18 +162,18 @@ module ParseAPI
 		end
 
 
-		def city_list(country: nil, state: nil, limit: nil, deep: false, lang: nil, type: nil, grain: nil, hierarchy: false, min_population: nil, max_population: nil, bbox: nil, sort: nil, cursor: nil, countries: nil, exclude_countries: nil, timezones: nil, min_elevation: nil, max_elevation: nil, romanized: false)
-			get('/city', browse: true, country: country, state: state, limit: limit, deep: deep, lang: lang, type: type, grain: grain, hierarchy: hierarchy, min_population: min_population, max_population: max_population, bbox: bbox, sort: sort, cursor: cursor, romanized: romanized, countries: city_csv(countries), exclude_countries: city_csv(exclude_countries), timezones: city_csv(timezones), min_elevation: min_elevation, max_elevation: max_elevation)
+		def city_list(country: nil, state: nil, limit: nil, deep: false, lang: nil, type: nil, level: nil, grain: nil, hierarchy: false, min_population: nil, max_population: nil, bbox: nil, sort: nil, cursor: nil, countries: nil, exclude_countries: nil, timezones: nil, min_elevation: nil, max_elevation: nil, romanized: false)
+			get('/city', country: country, state: state, limit: limit, deep: deep, lang: lang, type: type, level: level || grain, min_population: min_population, max_population: max_population, bbox: bbox, sort: sort, cursor: cursor, countries: city_csv(countries), exclude_countries: city_csv(exclude_countries), timezones: city_csv(timezones), min_elevation: min_elevation, max_elevation: max_elevation)
 		end
 
 
-		def city_nearby_coords(lat, lon, radius: nil, unit: nil, country: nil, state: nil, limit: nil, deep: false, lang: nil, type: nil, grain: nil, hierarchy: false, min_population: nil, max_population: nil, bbox: nil, sort: nil, cursor: nil, countries: nil, exclude_countries: nil, timezones: nil, min_elevation: nil, max_elevation: nil, romanized: false)
-			get('/city', lat: lat, lon: lon, nearby: true, radius: radius, unit: unit, country: country, state: state, limit: limit, deep: deep, lang: lang, type: type, grain: grain, hierarchy: hierarchy, min_population: min_population, max_population: max_population, bbox: bbox, sort: sort, cursor: cursor, romanized: romanized, countries: city_csv(countries), exclude_countries: city_csv(exclude_countries), timezones: city_csv(timezones), min_elevation: min_elevation, max_elevation: max_elevation)
+		def city_nearby_coords(lat, lon, radius: nil, unit: nil, country: nil, state: nil, limit: nil, deep: false, lang: nil, type: nil, level: nil, grain: nil, hierarchy: false, min_population: nil, max_population: nil, bbox: nil, sort: nil, cursor: nil, countries: nil, exclude_countries: nil, timezones: nil, min_elevation: nil, max_elevation: nil, romanized: false)
+			get('/city', lat: lat, lon: lon, nearby: true, radius: radius, unit: unit, country: country, state: state, limit: limit, deep: deep, lang: lang, type: type, level: level || grain, min_population: min_population, max_population: max_population, bbox: bbox, sort: sort, cursor: cursor, countries: city_csv(countries), exclude_countries: city_csv(exclude_countries), timezones: city_csv(timezones), min_elevation: min_elevation, max_elevation: max_elevation)
 		end
 
 
 		def city_siblings(id, limit: nil, cursor: nil, hierarchy: false, deep: false, lang: nil, romanized: false)
-			get("/city/id/#{seg(id)}/siblings", limit: limit, cursor: cursor, romanized: romanized, hierarchy: hierarchy, deep: deep, lang: lang)
+			get("/city/id/#{seg(id)}/siblings", limit: limit, cursor: cursor, deep: deep, lang: lang)
 		end
 
 
@@ -196,6 +201,7 @@ module ParseAPI
 			get('/address', q: query, country: country, postal: postal, city: city, state: state, ip: ip)
 		end
 
+		# @deprecated Use company_search and get_company.
 		def company(number, country: nil, deep: false, lang: nil)
 			get("/company/#{seg(number)}", country: country, deep: deep, lang: lang)
 		end
@@ -204,6 +210,7 @@ module ParseAPI
 		def company_id(id, deep: false)
 			get("/company/id/#{seg(id)}", deep: deep)
 		end
+		alias_method :get_company, :company_id
 
 		# Use at most one selector, or discover by country, industry or selected registration. The API
 		# validates filters; pair the four-digit industry string with industry_type: "sic". Pass a
@@ -250,7 +257,7 @@ module ParseAPI
 		end
 
 		# Look up phone status at the last check. Live means assigned and connected means reachable at
-		# that check. Cached results may be returned. Null means unconfirmed. Deep adds network
+		# that check. Cached results may be returned. Null means unconfirmed. This check includes network
 		# diagnostics within the same metered lookup. No automatic retries by default.
 		def hlr(number, country: nil, deep: false)
 			get("/hlr/#{seg(number)}", country: country, deep: deep)
@@ -263,7 +270,7 @@ module ParseAPI
 			get("/stack/#{seg(domain)}", deep: deep, pretty: pretty)
 		end
 
-		# Check whether a domain is registered. Deep adds registration dates, registrar, status and DNSSEC on paid plans.
+		# Check whether a domain is registered. Available registration details include dates, registrar, status and DNSSEC on paid plans.
 		def domain(domain, deep: false)
 			get("/domain/#{seg(domain)}", deep: deep)
 		end
@@ -283,7 +290,7 @@ module ParseAPI
 		end
 
 		def useragent(ua, deep: false)
-			get('/useragent', { deep: deep }, { 'User-Agent' => ua })
+			get('/useragent', ua: ua)
 		end
 
 		# US NAICS 2022 definition and hierarchy.
@@ -324,27 +331,27 @@ module ParseAPI
 			get("/name/#{seg(name)}", country: country, deep: deep, name_locale: name_locale)
 		end
 
-		# Current local time, UTC by default. With to or targets, offsetless at is source wall time.
-		def time(timezone = nil, at: nil, to: nil, deep: false, lang: nil, disambiguation: nil, targets: nil, ip: nil, city: nil, country: nil, state: nil, iata: nil, icao: nil, unlocode: nil, address: nil)
+		# Current local time, UTC by default. With to, an offsetless datetime is source wall time.
+		def time(timezone = nil, datetime: nil, at: nil, to: nil, deep: false, lang: nil, disambiguation: nil, targets: nil, ip: nil, city: nil, country: nil, state: nil, iata: nil, icao: nil, unlocode: nil, address: nil)
 			raise ArgumentError, 'Time source must be an IANA timezone ID. Use timezone discovery to list IDs.' if timezone && %w[zones help].include?(timezone.strip.downcase)
 			source = time_source(timezone, ip: ip, city: city, country: country, state: state, iata: iata, icao: icao, unlocode: unlocode, address: address)
-			get(timezone.nil? ? '/time' : "/time/#{seg(timezone)}", **source, at: at, to: to, deep: deep, lang: lang, disambiguation: disambiguation, targets: time_targets(targets, to))
+			get(timezone.nil? ? '/time' : "/time/#{seg(timezone)}", **source, datetime: datetime || at, to: time_targets(targets, to) || to, deep: deep, lang: lang, disambiguation: disambiguation)
 		end
 
-		def time_at(lat, lon, at: nil, to: nil, deep: false, lang: nil, disambiguation: nil, targets: nil)
-			get('/time', lat: lat, lon: lon, at: at, to: to, deep: deep, lang: lang, disambiguation: disambiguation, targets: time_targets(targets, to))
+		def time_at(lat, lon, datetime: nil, at: nil, to: nil, deep: false, lang: nil, disambiguation: nil, targets: nil)
+			get('/time', lat: lat, lon: lon, datetime: datetime || at, to: time_targets(targets, to) || to, deep: deep, lang: lang, disambiguation: disambiguation)
 		end
 
-		def time_zones(query = nil, country: nil, area: nil, offset: nil, abbreviation: nil, dst: nil, observes_dst: nil, at: nil, details: false, sort: nil)
-			get('/time/zones', q: query, country: country, area: area, offset: offset, abbreviation: abbreviation, dst: dst.nil? ? nil : dst.to_s, observes_dst: observes_dst.nil? ? nil : observes_dst.to_s, at: at, details: details, sort: sort)
+		def time_zones(query = nil, country: nil, area: nil, offset: nil, abbreviation: nil, dst: nil, observes_dst: nil, datetime: nil, at: nil, details: false, sort: nil)
+			get('/time/zones', q: query, country: country, area: area, offset: offset, abbreviation: abbreviation, dst: dst.nil? ? nil : dst.to_s, observes_dst: observes_dst.nil? ? nil : observes_dst.to_s, datetime: datetime || at, details: details, sort: sort)
 		end
 
-		def timezone(id, at: nil, to: nil, deep: false, lang: nil)
-			get("/timezone/#{seg(id)}", at: at, to: to, deep: deep, lang: lang)
+		def timezone(id, datetime: nil, at: nil, to: nil, deep: false, lang: nil)
+			get("/timezone/#{seg(id)}", datetime: datetime || at, to: to, deep: deep, lang: lang)
 		end
 
-		def timezone_at(lat, lon, at: nil, deep: false, lang: nil)
-			get('/timezone', lat: lat, lon: lon, at: at, deep: deep, lang: lang)
+		def timezone_at(lat, lon, datetime: nil, at: nil, deep: false, lang: nil)
+			get('/timezone', lat: lat, lon: lon, datetime: datetime || at, deep: deep, lang: lang)
 		end
 
 		def date(date, format: nil, to: nil, deep: false, lang: nil)
@@ -367,16 +374,16 @@ module ParseAPI
 			get('/elevation', lat: lat, lon: lon)
 		end
 
-		# Resolve the country, state, county and timezone at coordinates. Deep adds terrain and
+		# Resolve the country, state, county and timezone at coordinates. Eligible plans include terrain and
 		# compact nearest-city context on every plan. The timezone ID stays in core. The nearest city is
 		# null when none is within 200 km.
 		def point(lat, lon, deep: false, lang: nil)
 			get('/point', lat: lat, lon: lon, deep: deep, lang: lang)
 		end
 
-		# Get current conditions in metric and imperial units. Paid deep adds specialist current
-		# measurements, forecasts and related detail. With deep, date selects a past UTC day (YYYY-MM-
-		# DD) in history alongside current conditions. Date alone does not request history.
+		# Get current conditions in metric and imperial units. Eligible plans include specialist current
+		# measurements, forecasts and related detail. A date selects a past UTC day (YYYY-MM-
+		# DD) in history alongside current conditions.
 		def weather(lat, lon, deep: false, date: nil)
 			get('/weather', lat: lat, lon: lon, deep: deep, date: date)
 		end
@@ -408,7 +415,7 @@ module ParseAPI
 			get('/emoji/parse', { text: text, deep: deep, lang: lang })
 		end
 
-		def emoji_convert(text, direction:, shortcode_source:)
+		def emoji_convert(text, direction:, shortcode_source: 'cldr')
 			get('/emoji/convert', {text: text, direction: direction, shortcode_source: shortcode_source})
 		end
 
@@ -428,6 +435,7 @@ module ParseAPI
 		end
 
 		def time_targets(targets, to)
+			targets, to = to, nil if targets.nil? && to.is_a?(Array)
 			return nil if targets.nil?
 			unless to.nil? && targets.is_a?(Array) && (1..10).cover?(targets.length) && targets.all? { |zone| zone.is_a?(String) && !zone.strip.empty? && !zone.include?(',') }
 				raise ArgumentError, 'Time targets requires 1 to 10 timezone IDs and cannot be combined with to.'
@@ -444,8 +452,8 @@ module ParseAPI
 
 		def get(path, params = {}, headers = {}, json = nil)
 			retries = retries_for(path, params)
-			query = params.reject { |_name, value| value.nil? || value == false }
-			field = path == '/email/verify' ? :email : ['/emoji/parse', '/emoji/convert'].include?(path) ? :text : nil
+			query = params.reject { |name, value| [:deep, :details, :page].include?(name) || value.nil? || value == false }
+			field = { '/email/verify' => :email, '/useragent' => :ua, '/emoji/parse' => :text, '/emoji/convert' => :text }[path]
 			value = field ? params[field] : nil
 			if json.nil? && field && (!value.is_a?(String) || !value.valid_encoding?)
 				json = { field => value }; query.delete(field)
@@ -489,7 +497,7 @@ module ParseAPI
 		end
 
 		def request_headers(extra)
-			{ 'X-API-Key' => @api_key, 'User-Agent' => "parseapi-ruby/#{VERSION}" }.merge(extra).merge('X-API-Version' => API_VERSION)
+			{ 'X-API-Key' => @api_key, 'User-Agent' => "parseapi-ruby/#{VERSION}", 'X-API-Version' => API_VERSION }.merge(extra)
 		end
 
 		# Returns [status, headers_hash, body_string]. Overridden in tests.
@@ -551,6 +559,14 @@ module ParseAPI
 		end
 
 
+		MATCH_FIELDS = {
+			'ambiguous_company' => %w[id name],
+			'ambiguous_state' => %w[country state name type],
+			'ambiguous_county' => %w[country state county name],
+			'ambiguous_emoji' => %w[emoji name],
+		}.freeze
+		private_constant :MATCH_FIELDS
+
 		def build_error(status, body, retry_after = nil)
 			parsed = begin
 				JSON.parse(body)
@@ -566,9 +582,10 @@ module ParseAPI
 				request_id: parsed['request_id'].is_a?(String) ? parsed['request_id'] : nil,
 				retry_after: retry_after
 			)
-			if status == 409 && error.code == 'ambiguous_city' && parsed['candidates'].is_a?(Array)
-				candidates = parsed['candidates'].first(2).map do |row|
-					next unless row.is_a?(Hash) && row['id'].is_a?(String) && /\Acity_[a-z0-9]{12}\z/.match?(row['id']) && row['object'] == 'city'
+			city_rows = parsed['matches'].is_a?(Array) ? parsed['matches'] : parsed['candidates']
+			if status == 409 && error.code == 'ambiguous_city' && city_rows.is_a?(Array)
+				candidates = city_rows.first(2).map do |row|
+					next unless row.is_a?(Hash) && row['id'].is_a?(String) && /\Acity_[a-z0-9]{12}\z/.match?(row['id']) && row.fetch('object', 'city') == 'city'
 					candidate = { 'id' => row['id'], 'object' => 'city' }
 					%w[name name_local country country_name state state_name type].each do |field|
 						value = row[field]
@@ -576,7 +593,22 @@ module ParseAPI
 					end
 					candidate
 				end.compact
-				error.instance_variable_set(:@candidates, candidates)
+				if parsed['matches'].is_a?(Array)
+					error.instance_variable_set(:@matches, candidates.map { |row| row.reject { |key, _| key == 'object' } })
+				else
+					error.instance_variable_set(:@candidates, candidates)
+				end
+			elsif status == 409 && error.code == 'ambiguous_postal' && parsed['countries'].is_a?(Array)
+				error.instance_variable_set(:@countries, parsed['countries'].select { |v| v.is_a?(String) && /\A[A-Z]{2}\z/.match?(v) })
+			elsif status == 409 && parsed['matches'].is_a?(Array) && (keys = MATCH_FIELDS[error.code])
+				rows = error.code == 'ambiguous_company' ? parsed['matches'].first(2) : parsed['matches']
+				matches = rows.filter_map do |row|
+					next unless row.is_a?(Hash)
+					nullable = { 'ambiguous_state' => 'type', 'ambiguous_county' => 'state' }[error.code]
+					next unless keys.all? { |key| row[key].is_a?(String) || (key == nullable && row.key?(key) && row[key].nil?) }
+					row.slice(*keys)
+				end
+				error.instance_variable_set(:@matches, matches)
 			end
 			error
 		end

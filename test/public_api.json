@@ -121,6 +121,10 @@
       ],
       [
         "key",
+        "level"
+      ],
+      [
+        "key",
         "grain"
       ],
       [
@@ -259,6 +263,10 @@
       ],
       [
         "key",
+        "level"
+      ],
+      [
+        "key",
         "grain"
       ],
       [
@@ -346,6 +354,10 @@
       [
         "key",
         "type"
+      ],
+      [
+        "key",
+        "level"
       ],
       [
         "key",
@@ -459,6 +471,10 @@
       ],
       [
         "key",
+        "level"
+      ],
+      [
+        "key",
         "grain"
       ],
       [
@@ -510,6 +526,36 @@
         "romanized"
       ]
     ],
+    "city_nearby_id": [
+      [
+        "req",
+        "id"
+      ],
+      [
+        "key",
+        "radius"
+      ],
+      [
+        "key",
+        "unit"
+      ],
+      [
+        "key",
+        "limit"
+      ],
+      [
+        "key",
+        "cursor"
+      ],
+      [
+        "key",
+        "page"
+      ],
+      [
+        "key",
+        "lang"
+      ]
+    ],
     "city_nearest": [
       [
         "req",
@@ -538,6 +584,10 @@
       [
         "key",
         "type"
+      ],
+      [
+        "key",
+        "level"
       ],
       [
         "key",
@@ -584,6 +634,10 @@
       [
         "key",
         "type"
+      ],
+      [
+        "key",
+        "level"
       ],
       [
         "key",
@@ -688,9 +742,7 @@
         "romanized"
       ]
     ],
-    "close": [
-
-    ],
+    "close": [],
     "company": [
       [
         "req",
@@ -1053,9 +1105,7 @@
         "include_skin_tones"
       ]
     ],
-    "emoji_categories": [
-
-    ],
+    "emoji_categories": [],
     "emoji_convert": [
       [
         "req",
@@ -1066,7 +1116,7 @@
         "direction"
       ],
       [
-        "keyreq",
+        "key",
         "shortcode_source"
       ]
     ],
@@ -1124,6 +1174,42 @@
       [
         "key",
         "offset"
+      ]
+    ],
+    "get_city": [
+      [
+        "req",
+        "id"
+      ],
+      [
+        "key",
+        "deep"
+      ],
+      [
+        "key",
+        "lang"
+      ],
+      [
+        "key",
+        "hierarchy"
+      ],
+      [
+        "key",
+        "format"
+      ],
+      [
+        "key",
+        "romanized"
+      ]
+    ],
+    "get_company": [
+      [
+        "req",
+        "id"
+      ],
+      [
+        "key",
+        "deep"
       ]
     ],
     "hlr": [
@@ -1206,9 +1292,7 @@
         "transport"
       ]
     ],
-    "inspect": [
-
-    ],
+    "inspect": [],
     "ip": [
       [
         "req",
@@ -1468,6 +1552,10 @@
       ],
       [
         "key",
+        "datetime"
+      ],
+      [
+        "key",
         "at"
       ],
       [
@@ -1534,6 +1622,10 @@
       ],
       [
         "key",
+        "datetime"
+      ],
+      [
+        "key",
         "at"
       ],
       [
@@ -1588,6 +1680,10 @@
       ],
       [
         "key",
+        "datetime"
+      ],
+      [
+        "key",
         "at"
       ],
       [
@@ -1603,6 +1699,10 @@
       [
         "req",
         "id"
+      ],
+      [
+        "key",
+        "datetime"
       ],
       [
         "key",
@@ -1629,6 +1729,10 @@
       [
         "req",
         "lon"
+      ],
+      [
+        "key",
+        "datetime"
       ],
       [
         "key",
@@ -1673,15 +1777,10 @@
     ]
   },
   "ParseAPI::Error": {
-    "candidates": [
-
-    ],
-    "code": [
-
-    ],
-    "docs": [
-
-    ],
+    "candidates": [],
+    "code": [],
+    "countries": [],
+    "docs": [],
     "initialize": [
       [
         "keyreq",
@@ -1708,14 +1807,9 @@
         "retry_after"
       ]
     ],
-    "request_id": [
-
-    ],
-    "retry_after": [
-
-    ],
-    "status": [
-
-    ]
+    "matches": [],
+    "request_id": [],
+    "retry_after": [],
+    "status": []
   }
 }

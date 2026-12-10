@@ -14,7 +14,7 @@ class IsoContractTest < Minitest::Test
    assert_equal 1,calls.size
    assert_equal "/#{sample['operation']}/#{sample['code']}",URI(calls[0]).path
    depth=URI.decode_www_form(URI(calls[0]).query||'').to_h['deep']
-   sample['deep'] ? assert_equal('true',depth) : assert_nil(depth)
+   assert_nil depth
   end
  end
 end
