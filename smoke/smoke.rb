@@ -45,8 +45,8 @@ expect('country_states', ->(r) { r['states'].length >= 50 ? nil : 'too few' }) {
 expect('state', ->(r) { r['name'] == 'North Carolina' ? nil : 'wrong' }) { parse.state('NC', country: 'US') }
 expect('state_districts', ->(r) { r['districts'].any? ? nil : 'empty' }) { parse.state_districts('NC', country: 'US') }
 expect('district', ->(r) { r['name'].include?('Guilford') ? nil : 'wrong district' }) { parse.district('37081') }
-expect('city', ->(r) { r['name'] == 'Charlotte' && r['id'].to_s.start_with?('city_') ? nil : 'wrong city' }) { parse.city('charlotte', country: 'US') }
-expect('city_id', ->(r) { r['name'] == 'Charlotte' ? nil : 'wrong city' }) { parse.city_id(parse.city('charlotte', country: 'US')['id']) }
+expect('city', ->(r) { r['name'] == 'Charlotte' && r['city'].to_s.start_with?('city_') ? nil : 'wrong city' }) { parse.city('charlotte', country: 'US') }
+expect('city_id', ->(r) { r['name'] == 'Charlotte' ? nil : 'wrong city' }) { parse.city_id(parse.city('charlotte', country: 'US')['city']) }
 expect('city_search', ->(r) { r['cities'].any? ? nil : 'empty' }) { parse.city_search('char', country: 'US', limit: 5) }
 expect('city_nearest', ->(r) { r.key?('distance') ? nil : 'no distance' }) { parse.city_nearest(35.2271, -80.8431) }
 expect('postal', ->(r) { r['city'] == 'Charlotte' ? nil : 'wrong city' }) { parse.postal('28202', country: 'US') }

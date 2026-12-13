@@ -30,7 +30,7 @@ end
 class TestUrlMapping < Minitest::Test
 	def test_resource_specific_lookup_choices
 		cases = [
-			['{"code":"ambiguous_company","matches":[{"id":"co_4qjm36kuqrnn","name":"TEEKAY CORP LTD"}]}', 'id', 'co_4qjm36kuqrnn'],
+			['{"code":"ambiguous_company","matches":[{"id":"co_4qjm36kuqrnn","name":"TEEKAY CORP LTD"}]}', 'company', 'co_4qjm36kuqrnn'],
 			['{"code":"ambiguous_state","matches":[{"country":"AR","state":"F","name":"La Rioja","type":null}]}', 'state', 'F'],
 			['{"code":"ambiguous_county","matches":[{"country":"US","state":null,"county":"01129","name":"Washington County"}]}', 'county', '01129'],
 			['{"code":"ambiguous_emoji","matches":[{"emoji":"#️⃣","name":"Keycap: #"}]}', 'emoji', '#️⃣'],
@@ -49,10 +49,10 @@ class TestUrlMapping < Minitest::Test
 		conflict = {code: 'ambiguous_city', matches: [{id: 'city_ybw9xzwp7qrq', state: 'OR', internal: 'omit'}]}
 		client = StubClient.new('fixture', responses: [[409, {}, conflict.to_json], [200, {}, '{}'], [200, {}, '{}']])
 		error = assert_raises(ParseAPI::Error) { client.city('Portland') }
-		assert_equal [{'id' => 'city_ybw9xzwp7qrq', 'state' => 'OR'}], error.matches
-		client.city_nearby_id(error.matches.first.fetch('id'), limit: 1)
+		assert_equal [{'city' => 'city_ybw9xzwp7qrq', 'state' => 'OR'}], error.matches
+		client.city_nearby_id(error.matches.first.fetch('city'), limit: 1)
 		client.emoji_convert('👍', direction: 'to_shortcodes')
-		assert_equal %w[2.4.0 2.4.0 2.4.0], client.calls.map { |call| call[:headers]['X-API-Version'] }
+		assert_equal %w[2.5.0 2.5.0 2.5.0], client.calls.map { |call| call[:headers]['X-API-Version'] }
 		assert_equal '/city/id/city_ybw9xzwp7qrq/nearby?limit=1', URI(client.calls[1][:url]).request_uri
 		assert_equal 'cldr', URI.decode_www_form(URI(client.calls[2][:url]).query).to_h['shortcode_source']
 	end
@@ -153,7 +153,7 @@ class TestUrlMapping < Minitest::Test
 			assert_equal body, client.stack('example.com')
 			assert_equal 'https://api.parseapi.com/stack/b%C3%BCcher.example?pretty=true', client.calls[0][:url]
 			assert_equal 'https://api.parseapi.com/stack/example.com', client.calls[1][:url]
-			assert_equal '2.4.0', client.calls[0][:headers]['X-API-Version']
+			assert_equal '2.5.0', client.calls[0][:headers]['X-API-Version']
 		end
 	end
 
@@ -579,7 +579,7 @@ class TestVersion < Minitest::Test
 		client.useragent('Custom browser')
 		assert_equal ['/country/US', '/country/US', '/ip', '/useragent'], calls.map { |url, _headers| URI(url).path }
 		calls.each do |url, headers|
-			assert_equal '2.4.0', headers['X-API-Version']
+			assert_equal '2.5.0', headers['X-API-Version']
 			refute headers.key?('Parse-Version')
 			assert_equal 'same-production-key', headers['X-API-Key']
 			assert_equal 'ua=Custom+browser', URI(url).query if URI(url).path == '/useragent'
@@ -628,4 +628,16 @@ class TestCardDX < Minitest::Test
     end
     assert_nil ParseAPI::Error.new(status: 400, code: 'test', message: 'test').retry_after
   end
+end
+
+
+class EndpointParityTest < Minitest::Test
+	def test_task_and_business_date
+		client = StubClient.new('test_key_123')
+		client.task_lookup('task_1', { input: 'test' }, 'request-123')
+		assert_equal 'POST', client.calls.last[:method]
+		assert_equal 'request-123', client.calls.last[:headers]['Idempotency-Key']
+		client.holiday_business_date('US', '2026-01-15', -2, '0,6')
+		assert_includes client.calls.last[:url], 'business_days=-2'
+	end
 end

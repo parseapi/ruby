@@ -12,7 +12,7 @@ class DomainNullabilityTest < Minitest::Test
         assert_equal body, client.domain('example.com', deep: true)
         assert_equal 1, calls.size
         assert_equal 'https://api.parseapi.com/domain/example.com', calls[0][0].to_s
-        assert_equal '2.4.0', calls[0][1]['X-API-Version']
+        assert_equal '2.5.0', calls[0][1]['X-API-Version']
       end
     end
   end

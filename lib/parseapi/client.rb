@@ -19,7 +19,7 @@ module ParseAPI
 	end
 
 	class Client
-		API_VERSION = '2.4.0'.freeze
+		API_VERSION = '2.5.0'.freeze
 		private def city_format(value)
 			raise ArgumentError, 'Use format=geojson or omit format.' unless value.nil? || value == 'geojson'
 			value
@@ -362,8 +362,76 @@ module ParseAPI
 			get('/date', to: to, deep: deep, lang: lang)
 		end
 
+		def continents()
+			get("/continent")
+		end
+
+		def countries()
+			get("/country")
+		end
+
+		def account()
+			get("/account")
+		end
+
+		def company_domain(domain)
+			get("/company/domain/#{seg(domain)}")
+		end
+
+		def company_ticker(ticker, exchange: nil)
+			get("/company/ticker/#{seg(ticker)}", exchange: exchange)
+		end
+
+		def company_cik(cik)
+			get("/company/cik/#{seg(cik)}")
+		end
+
+		def language_detect(text)
+			get("/language/detect", text: text)
+		end
+
+		def holiday_calendar(country, year, region: nil)
+			get("/holiday/#{seg(country)}/calendar", year: year, region: region)
+		end
+
+		def holiday_range(country, from_date, to_date, region: nil)
+			get("/holiday/#{seg(country)}/range", from: from_date, to: to_date, region: region)
+		end
+
+		def holiday_workdays(country, from_date, to_date, weekend, region: nil)
+			get("/holiday/#{seg(country)}/workdays", from: from_date, to: to_date, weekend: weekend, region: region)
+		end
+
+		def holiday_business_date(country, start_date, business_days, weekend, region: nil)
+			get("/holiday/#{seg(country)}/business-date", start_date: start_date, business_days: business_days, weekend: weekend, region: region)
+		end
+
+		def preflight(input)
+			get("/agent/preflight", {}, {}, input)
+		end
+
+		def task_create(input, request_id)
+			get("/agent/task", {}, { 'Idempotency-Key' => request_id }, input)
+		end
+
+		def task_get(id)
+			get("/agent/task/#{seg(id)}")
+		end
+
+		def task_cancel(id)
+			get("/agent/task/#{seg(id)}/cancel", {}, {}, {})
+		end
+
+		def task_lookup(id, input, request_id)
+			get("/agent/task/#{seg(id)}/lookup", {}, { 'Idempotency-Key' => request_id }, input)
+		end
+
 		def holiday(country, year: nil)
 			get("/holiday/#{seg(country)}", year: year)
+		end
+
+		def holiday_month(country, month)
+			holiday_date(country, month)
 		end
 
 		def holiday_date(country, date)
@@ -451,9 +519,9 @@ module ParseAPI
 		end
 
 		def get(path, params = {}, headers = {}, json = nil)
-			retries = retries_for(path, params)
+			retries = path.start_with?('/agent/task') ? 0 : retries_for(path, params)
 			query = params.reject { |name, value| [:deep, :details, :page].include?(name) || value.nil? || value == false }
-			field = { '/email/verify' => :email, '/useragent' => :ua, '/emoji/parse' => :text, '/emoji/convert' => :text }[path]
+			field = { '/language/detect' => :text, '/email/verify' => :email, '/useragent' => :ua, '/emoji/parse' => :text, '/emoji/convert' => :text }[path]
 			value = field ? params[field] : nil
 			if json.nil? && field && (!value.is_a?(String) || !value.valid_encoding?)
 				json = { field => value }; query.delete(field)
@@ -585,8 +653,10 @@ module ParseAPI
 			city_rows = parsed['matches'].is_a?(Array) ? parsed['matches'] : parsed['candidates']
 			if status == 409 && error.code == 'ambiguous_city' && city_rows.is_a?(Array)
 				candidates = city_rows.first(2).map do |row|
-					next unless row.is_a?(Hash) && row['id'].is_a?(String) && /\Acity_[a-z0-9]{12}\z/.match?(row['id']) && row.fetch('object', 'city') == 'city'
-					candidate = { 'id' => row['id'], 'object' => 'city' }
+					next unless row.is_a?(Hash)
+					key = parsed['matches'].is_a?(Array) && row.key?('city') ? 'city' : 'id'
+					next unless row[key].is_a?(String) && /\Acity_[a-z0-9]{12}\z/.match?(row[key]) && row.fetch('object', 'city') == 'city'
+					candidate = { (parsed['matches'].is_a?(Array) ? 'city' : 'id') => row[key], 'object' => 'city' }
 					%w[name name_local country country_name state state_name type].each do |field|
 						value = row[field]
 						candidate[field] = value if row.key?(field) && (value.nil? || (value.is_a?(String) && value.length <= 255))
@@ -604,9 +674,10 @@ module ParseAPI
 				rows = error.code == 'ambiguous_company' ? parsed['matches'].first(2) : parsed['matches']
 				matches = rows.filter_map do |row|
 					next unless row.is_a?(Hash)
+					fields = error.code == 'ambiguous_company' && row.key?('company') ? %w[company name] : keys
 					nullable = { 'ambiguous_state' => 'type', 'ambiguous_county' => 'state' }[error.code]
-					next unless keys.all? { |key| row[key].is_a?(String) || (key == nullable && row.key?(key) && row[key].nil?) }
-					row.slice(*keys)
+					next unless fields.all? { |key| row[key].is_a?(String) || (key == nullable && row.key?(key) && row[key].nil?) }
+					error.code == 'ambiguous_company' ? { 'company' => row[fields.first], 'name' => row['name'] } : row.slice(*fields)
 				end
 				error.instance_variable_set(:@matches, matches)
 			end

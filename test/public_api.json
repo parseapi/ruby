@@ -10,6 +10,7 @@
     ]
   ],
   "ParseAPI::Client": {
+    "account": [],
     "address": [
       [
         "req",
@@ -761,6 +762,18 @@
         "lang"
       ]
     ],
+    "company_cik": [
+      [
+        "req",
+        "cik"
+      ]
+    ],
+    "company_domain": [
+      [
+        "req",
+        "domain"
+      ]
+    ],
     "company_id": [
       [
         "req",
@@ -821,6 +834,16 @@
         "industry_type"
       ]
     ],
+    "company_ticker": [
+      [
+        "req",
+        "ticker"
+      ],
+      [
+        "key",
+        "exchange"
+      ]
+    ],
     "continent": [
       [
         "req",
@@ -841,6 +864,8 @@
         "lang"
       ]
     ],
+    "continents": [],
+    "countries": [],
     "country": [
       [
         "req",
@@ -1236,6 +1261,42 @@
         "year"
       ]
     ],
+    "holiday_business_date": [
+      [
+        "req",
+        "country"
+      ],
+      [
+        "req",
+        "start_date"
+      ],
+      [
+        "req",
+        "business_days"
+      ],
+      [
+        "req",
+        "weekend"
+      ],
+      [
+        "key",
+        "region"
+      ]
+    ],
+    "holiday_calendar": [
+      [
+        "req",
+        "country"
+      ],
+      [
+        "req",
+        "year"
+      ],
+      [
+        "key",
+        "region"
+      ]
+    ],
     "holiday_date": [
       [
         "req",
@@ -1244,6 +1305,56 @@
       [
         "req",
         "date"
+      ]
+    ],
+    "holiday_month": [
+      [
+        "req",
+        "country"
+      ],
+      [
+        "req",
+        "month"
+      ]
+    ],
+    "holiday_range": [
+      [
+        "req",
+        "country"
+      ],
+      [
+        "req",
+        "from_date"
+      ],
+      [
+        "req",
+        "to_date"
+      ],
+      [
+        "key",
+        "region"
+      ]
+    ],
+    "holiday_workdays": [
+      [
+        "req",
+        "country"
+      ],
+      [
+        "req",
+        "from_date"
+      ],
+      [
+        "req",
+        "to_date"
+      ],
+      [
+        "req",
+        "weekend"
+      ],
+      [
+        "key",
+        "region"
       ]
     ],
     "industry": [
@@ -1329,6 +1440,12 @@
       [
         "key",
         "lang"
+      ]
+    ],
+    "language_detect": [
+      [
+        "req",
+        "text"
       ]
     ],
     "mx": [
@@ -1477,6 +1594,12 @@
         "lang"
       ]
     ],
+    "preflight": [
+      [
+        "req",
+        "input"
+      ]
+    ],
     "stack": [
       [
         "req",
@@ -1543,6 +1666,42 @@
       [
         "key",
         "lang"
+      ]
+    ],
+    "task_cancel": [
+      [
+        "req",
+        "id"
+      ]
+    ],
+    "task_create": [
+      [
+        "req",
+        "input"
+      ],
+      [
+        "req",
+        "request_id"
+      ]
+    ],
+    "task_get": [
+      [
+        "req",
+        "id"
+      ]
+    ],
+    "task_lookup": [
+      [
+        "req",
+        "id"
+      ],
+      [
+        "req",
+        "input"
+      ],
+      [
+        "req",
+        "request_id"
       ]
     ],
     "time": [
