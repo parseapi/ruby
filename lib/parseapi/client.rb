@@ -31,7 +31,7 @@ module ParseAPI
 		DEFAULT_RETRIES = 2
 		RETRY_STATUS = [429, 500, 502, 503, 504].freeze
 		RETRY_AFTER_CAP = 5.0
-		METERED_CORE = %w[carrier caller hlr litigator reassigned].freeze
+		METERED_CORE = %w[carrier caller hlr].freeze
 		NETWORK_ERRORS = [
 			Errno::ECONNREFUSED, Errno::ECONNRESET, Errno::EHOSTUNREACH, Errno::ETIMEDOUT,
 			Net::OpenTimeout, Net::ReadTimeout, IOError, EOFError, SocketError
